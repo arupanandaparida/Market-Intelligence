@@ -1,0 +1,35 @@
+fastapi==0.111.0
+uvicorn[standard]==0.30.0
+sqlalchemy==2.0.30
+asyncpg==0.29.0
+alembic==1.13.1
+psycopg2-binary==2.9.9
+redis==5.0.4
+celery==5.4.0
+apscheduler==3.10.4
+
+# Market Data
+kiteconnect==5.0.1
+yfinance==0.2.40
+pandas==2.2.2
+numpy==1.26.4
+
+# Technical Analysis
+pandas-ta==0.3.14b0
+ta==0.11.0
+
+# NLP / Sentiment
+transformers==4.41.2
+torch==2.3.0
+sentencepiece==0.2.0
+
+# News
+feedparser==6.0.11
+httpx==0.27.0
+beautifulsoup4==4.12.3
+
+# Misc
+python-dotenv==1.0.1
+pydantic-settings==2.3.0
+pydantic==2.7.1
+websockets==12.0

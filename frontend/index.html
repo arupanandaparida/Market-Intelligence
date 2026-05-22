@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockIntel v2 — AI Signal Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#090c10;--surface:#0f1318;--surface2:#161b22;--border:#21262d;--border2:#2d333b;
+  --text:#e6edf3;--muted:#7d8590;--accent:#58a6ff;
+  --buy:#3fb950;--buy-bg:rgba(63,185,80,.12);
+  --sell:#f85149;--sell-bg:rgba(248,81,73,.12);
+  --avoid:#d29922;--avoid-bg:rgba(210,153,34,.12);
+  --watch:#58a6ff;--watch-bg:rgba(88,166,255,.12);
+  --mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;--radius:8px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,.013) 2px,rgba(255,255,255,.013) 4px);pointer-events:none;z-index:9999}
+.shell{max-width:1400px;margin:0 auto;padding:0 20px}
+
+/* HEADER */
+header{border-bottom:1px solid var(--border);padding:14px 0;position:sticky;top:0;background:rgba(9,12,16,.92);backdrop-filter:blur(12px);z-index:100}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.logo{font-family:var(--mono);font-size:17px;color:var(--accent)}
+.logo span{color:var(--muted);font-size:11px;margin-left:8px}
+.header-right{display:flex;align-items:center;gap:16px}
+.mood-badge{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 12px;font-family:var(--mono);font-size:11px;cursor:pointer}
+.mood-dot{width:8px;height:8px;border-radius:50%}
+.mood-BULLISH .mood-dot{background:var(--buy)}
+.mood-BEARISH .mood-dot{background:var(--sell)}
+.mood-NEUTRAL .mood-dot{background:var(--avoid)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--buy);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* LAYOUT */
+.main{display:grid;grid-template-columns:280px 1fr;gap:20px;padding:20px 0;min-height:calc(100vh - 60px)}
+.sidebar{display:flex;flex-direction:column;gap:14px}
+
+/* SIDEBAR BOXES */
+.box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.box-header{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--border);font-family:var(--mono);display:flex;align-items:center;justify-content:space-between}
+
+/* ADD STOCK */
+.add-box{padding:14px}
+.add-box h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);font-family:var(--mono);margin-bottom:10px}
+.input-row{display:flex;gap:8px}
+input[type="text"]{flex:1;background:var(--bg);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:12px;padding:7px 10px;outline:none;transition:border-color .2s;text-transform:uppercase}
+input[type="text"]::placeholder{color:var(--muted);text-transform:none}
+input[type="text"]:focus{border-color:var(--accent)}
+.btn{background:var(--accent);border:none;border-radius:6px;color:#000;font-family:var(--mono);font-size:12px;font-weight:700;padding:7px 12px;cursor:pointer;transition:opacity .15s,transform .1s}
+.btn:hover{opacity:.85}
+.btn:active{transform:scale(.97)}
+.btn.danger{background:var(--sell);color:#fff}
+.btn.ghost{background:transparent;border:1px solid var(--border2);color:var(--muted)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn.sm{padding:4px 10px;font-size:10px}
+.btn.green{background:var(--buy);color:#000}
+.quick-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chip{background:var(--surface2);border:1px solid var(--border2);border-radius:4px;color:var(--muted);font-family:var(--mono);font-size:9px;padding:3px 7px;cursor:pointer;transition:all .15s}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+
+/* STOCK LIST */
+.stock-item{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s;gap:6px}
+.stock-item:last-child{border-bottom:none}
+.stock-item:hover{background:var(--surface2)}
+.stock-item.active{background:var(--surface2);border-left:2px solid var(--accent)}
+.stock-sym{font-family:var(--mono);font-size:12px;font-weight:700}
+.badge{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px}
+.badge-BUY{background:var(--buy-bg);color:var(--buy)}
+.badge-SELL{background:var(--sell-bg);color:var(--sell)}
+.badge-AVOID{background:var(--avoid-bg);color:var(--avoid)}
+.badge-WATCHLIST{background:var(--watch-bg);color:var(--watch)}
+.badge-UNKNOWN,.badge-—{background:var(--surface2);color:var(--muted)}
+.chg{font-family:var(--mono);font-size:10px}
+.pos{color:var(--buy)}.neg{color:var(--sell)}.neu{color:var(--muted)}
+
+/* MAIN PANEL */
+.panel{display:flex;flex-direction:column;gap:14px}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh;color:var(--muted);text-align:center;gap:12px}
+.empty-state .icon{font-size:48px;opacity:.4}
+
+/* TABS */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:0}
+.tab{padding:10px 18px;font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* STOCK HEADER */
+.stock-header{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.stock-title .sym{font-family:var(--mono);font-size:26px;font-weight:700}
+.stock-title .meta{color:var(--muted);font-size:11px;margin-top:2px}
+.header-actions{display:flex;gap:8px;align-items:center}
+.refresh-time{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.price-block{text-align:right}
+.ltp{font-family:var(--mono);font-size:26px;font-weight:700}
+.price-chg{font-family:var(--mono);font-size:12px}
+
+/* SIGNAL BOX */
+.signal-box{display:flex;align-items:center;gap:20px;padding:16px 20px;border-radius:var(--radius);border:1px solid}
+.signal-box.BUY{background:var(--buy-bg);border-color:var(--buy)}
+.signal-box.SELL{background:var(--sell-bg);border-color:var(--sell)}
+.signal-box.AVOID{background:var(--avoid-bg);border-color:var(--avoid)}
+.signal-box.WATCHLIST{background:var(--watch-bg);border-color:var(--watch)}
+.signal-box.UNKNOWN{background:var(--surface);border-color:var(--border)}
+.signal-label{font-family:var(--mono);font-size:28px;font-weight:700;min-width:110px}
+.signal-box.BUY .signal-label{color:var(--buy)}
+.signal-box.SELL .signal-label{color:var(--sell)}
+.signal-box.AVOID .signal-label{color:var(--avoid)}
+.signal-box.WATCHLIST .signal-label{color:var(--watch)}
+.signal-details{flex:1}
+.conf-label{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.confidence-bar{height:6px;background:var(--border);border-radius:99px;overflow:hidden;margin-top:4px}
+.confidence-fill{height:100%;border-radius:99px;transition:width .6s ease}
+.BUY .confidence-fill{background:var(--buy)}
+.SELL .confidence-fill{background:var(--sell)}
+.AVOID .confidence-fill{background:var(--avoid)}
+.WATCHLIST .confidence-fill{background:var(--watch)}
+
+/* METRICS */
+.metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px}
+.metric-card .label{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-family:var(--mono);margin-bottom:5px}
+.metric-card .value{font-family:var(--mono);font-size:18px;font-weight:700}
+.metric-card .sub{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* RISK REWARD */
+.rr-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px}
+.rr-box h4{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:12px}
+.rr-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.rr-item{text-align:center}
+.rr-item .rl{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:4px}
+.rr-item .rv{font-family:var(--mono);font-size:15px;font-weight:700}
+.rr-entry{color:var(--accent)}
+.rr-sl{color:var(--sell)}
+.rr-target{color:var(--buy)}
+.rr-ratio{color:var(--avoid)}
+
+/* REASONS */
+.reasons-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px}
+.reasons-box h4{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px}
+.reason-item{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.reason-item:last-child{border-bottom:none}
+.reason-dot{width:5px;height:5px;border-radius:50%;margin-top:7px;flex-shrink:0}
+
+/* NEWS */
+.news-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px}
+.news-box h4{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px}
+.news-item{padding:8px 0;border-bottom:1px solid var(--border)}
+.news-item:last-child{border-bottom:none}
+.news-title a{color:var(--text);text-decoration:none;font-size:13px;line-height:1.4}
+.news-title a:hover{color:var(--accent)}
+.news-meta{display:flex;gap:10px;font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:3px}
+.sent-positive{color:var(--buy)}.sent-negative{color:var(--sell)}.sent-neutral{color:var(--muted)}
+
+/* HISTORY TABLE */
+.history-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px}
+.history-box h4{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.acc-badge{background:var(--surface2);border:1px solid var(--border2);border-radius:4px;padding:2px 8px;font-size:10px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:var(--muted);font-family:var(--mono);font-size:10px;padding:6px 8px;border-bottom:1px solid var(--border);font-weight:400}
+td{padding:7px 8px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+.outcome-WIN{color:var(--buy);font-weight:700}
+.outcome-LOSS{color:var(--sell);font-weight:700}
+.outcome-NEUTRAL{color:var(--muted)}
+
+/* MARKET MOOD PANEL */
+.mood-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px}
+.mood-panel h4{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:14px}
+.mood-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.mood-card{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:10px 12px}
+.mood-card .ml{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:4px}
+.mood-card .mv{font-family:var(--mono);font-size:14px;font-weight:700}
+.no-trade-banner{background:var(--sell-bg);border:1px solid var(--sell);border-radius:6px;padding:10px 14px;font-size:13px;color:var(--sell);margin-bottom:12px}
+
+/* PREMARKET PANEL */
+.premarket-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px}
+.premarket-panel h4{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:14px;display:flex;justify-content:space-between}
+.gap-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.gap-list h5{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:8px}
+.gap-item{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;font-family:var(--mono)}
+.gap-item:last-child{border-bottom:none}
+
+/* LOADING */
+.loading-overlay{position:fixed;inset:0;background:rgba(9,12,16,.7);display:none;align-items:center;justify-content:center;z-index:500;backdrop-filter:blur(4px)}
+.loading-overlay.show{display:flex}
+.spinner{width:36px;height:36px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* TOAST */
+.toast-container{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:9000}
+.toast{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-size:13px;max-width:300px;animation:slideIn .2s ease}
+.toast.success{border-left:3px solid var(--buy)}
+.toast.error{border-left:3px solid var(--sell)}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+@media(max-width:768px){
+  .main{grid-template-columns:1fr}
+  .metrics-grid,.rr-grid,.mood-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="shell header-inner">
+    <div class="logo">StockIntel<span>v2 — AI Platform</span></div>
+    <div class="header-right">
+      <div class="mood-badge mood-NEUTRAL" id="moodBadge" onclick="showMarketMood()">
+        <div class="mood-dot"></div>
+        <span id="moodText">Market: —</span>
+      </div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px">
+        <div class="dot"></div>
+        <span id="clock"></span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="main">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="box">
+        <div class="add-box">
+          <h3>Track Stock</h3>
+          <div class="input-row">
+            <input type="text" id="symbolInput" placeholder="e.g. MARUTI" maxlength="20">
+            <button class="btn" onclick="addStock()">ADD</button>
+          </div>
+          <div class="quick-chips">
+            <span class="chip" onclick="quickAdd('MARUTI')">MARUTI</span>
+            <span class="chip" onclick="quickAdd('COCHINSHIP')">COCHINSHIP</span>
+            <span class="chip" onclick="quickAdd('ABB')">ABB</span>
+            <span class="chip" onclick="quickAdd('OFSS')">OFSS</span>
+            <span class="chip" onclick="quickAdd('NTPC')">NTPC</span>
+            <span class="chip" onclick="quickAdd('DRREDDY')">DRREDDY</span>
+            <span class="chip" onclick="quickAdd('HCLTECH')">HCLTECH</span>
+            <span class="chip" onclick="quickAdd('CIPLA')">CIPLA</span>
+            <span class="chip" onclick="quickAdd('SIEMENS')">SIEMENS</span>
+            <span class="chip" onclick="quickAdd('DIXON')">DIXON</span>
+            <span class="chip" onclick="quickAdd('NIFTY50')">NIFTY50</span>
+            <span class="chip" onclick="quickAdd('BANKNIFTY')">BANKNIFTY</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-header">
+          Watchlist <span id="stockCount" style="color:var(--accent)">0</span>
+          <button class="btn ghost sm" onclick="showPremarket()">🌅 Pre-Market</button>
+        </div>
+        <div id="stockList">
+          <div style="padding:16px;color:var(--muted);font-size:12px;text-align:center">Add stocks to begin</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN PANEL -->
+    <main class="panel" id="mainPanel">
+      <div class="empty-state">
+        <div class="icon">📊</div>
+        <strong>Select a stock</strong>
+        <p>Add stocks from the sidebar and click to view signals.</p>
+        <button class="btn ghost" onclick="showMarketMood()" style="margin-top:8px">🌍 View Market Mood</button>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const API = 'http://localhost:8000';
+let stocks = [];
+let activeSymbol = null;
+let marketMoodData = null;
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadStocks();
+  startClock();
+  loadMarketMood();
+  // Auto refresh display every 60s
+  setInterval(async () => {
+    if (activeSymbol) { await loadStocks(); await loadDashboard(activeSymbol); }
+  }, 60000);
+});
+
+function startClock() {
+  const el = document.getElementById('clock');
+  setInterval(() => {
+    el.textContent = new Date().toLocaleTimeString('en-IN', {hour12:false});
+  }, 1000);
+}
+
+async function loadMarketMood() {
+  try {
+    const data = await apiFetch('/api/stocks/market/mood');
+    marketMoodData = data;
+    const mood = data.market_mood || 'NEUTRAL';
+    const badge = document.getElementById('moodBadge');
+    badge.className = `mood-badge mood-${mood}`;
+    document.getElementById('moodText').textContent = `Market: ${mood}`;
+  } catch(e) {}
+}
+
+async function loadStocks() {
+  try {
+    const [list, overview] = await Promise.all([
+      apiFetch('/api/stocks/'),
+      apiFetch('/api/stocks/all/overview'),
+    ]);
+    const map = {};
+    (overview || []).forEach(s => map[s.symbol] = s);
+    stocks = (list || []).map(s => ({...s, ...(map[s.symbol] || {})}));
+    renderStockList();
+  } catch(e) { console.warn(e); }
+}
+
+function renderStockList() {
+  const el = document.getElementById('stockList');
+  document.getElementById('stockCount').textContent = stocks.length;
+  if (!stocks.length) {
+    el.innerHTML = `<div style="padding:16px;color:var(--muted);font-size:12px;text-align:center">Add stocks to begin</div>`;
+    return;
+  }
+  el.innerHTML = stocks.map(s => `
+    <div class="stock-item ${activeSymbol === s.symbol ? 'active' : ''}" onclick="selectStock('${s.symbol}')">
+      <span class="stock-sym">${s.symbol}</span>
+      <span class="badge badge-${s.action || 'UNKNOWN'}">${s.action || '—'}</span>
+      <span class="chg ${cc(s.change_pct)}">${fmtChg(s.change_pct)}</span>
+    </div>
+  `).join('');
+}
+
+function cc(p) { return !p ? 'neu' : p > 0 ? 'pos' : 'neg'; }
+function fmtChg(p) { return p ? (p > 0 ? '+' : '') + p.toFixed(2) + '%' : '—'; }
+function fmtPrice(v) { return v ? '₹' + v.toLocaleString('en-IN', {minimumFractionDigits:2}) : '—'; }
+function fmtTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('en-IN', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:false});
+}
+
+async function addStock() {
+  const sym = document.getElementById('symbolInput').value.trim().toUpperCase();
+  if (!sym) return;
+  document.getElementById('symbolInput').value = '';
+  showLoading();
+  try {
+    await apiFetch('/api/stocks/', {method:'POST', body:JSON.stringify({symbol:sym})});
+    toast(`${sym} added. Refreshing...`, 'success');
+    await refreshStock(sym);
+    await loadStocks();
+    selectStock(sym);
+  } catch(e) { toast(e.message || 'Failed.', 'error'); }
+  finally { hideLoading(); }
+}
+
+function quickAdd(sym) { document.getElementById('symbolInput').value = sym; addStock(); }
+
+async function selectStock(symbol) {
+  activeSymbol = symbol;
+  renderStockList();
+  await loadDashboard(symbol);
+}
+
+async function loadDashboard(symbol) {
+  showLoading();
+  try {
+    const data = await apiFetch(`/api/stocks/${symbol}/dashboard`);
+    renderDashboard(data);
+  } catch(e) {
+    document.getElementById('mainPanel').innerHTML = `
+      <div class="empty-state">
+        <div class="icon">⚠️</div>
+        <strong>Error loading</strong><p>${e.message}</p>
+        <button class="btn ghost" onclick="refreshAndView('${symbol}')">REFRESH NOW</button>
+      </div>`;
+  } finally { hideLoading(); }
+}
+
+function renderDashboard(data) {
+  const {stock, price, signal, news, risk_reward: rr, history, accuracy} = data;
+  const action = signal.action || 'UNKNOWN';
+  const conf = signal.confidence || 0;
+  const sigColor = {BUY:'var(--buy)',SELL:'var(--sell)',AVOID:'var(--avoid)',WATCHLIST:'var(--watch)'}[action] || 'var(--muted)';
+  const rsiColor = price.rsi > 70 ? 'var(--sell)' : price.rsi < 30 ? 'var(--buy)' : 'var(--text)';
+
+  // No trade banner
+  const noTradeBanner = marketMoodData?.no_trade_zone ? `
+    <div class="no-trade-banner">
+      🚫 <strong>NO TRADE ZONE</strong> — ${marketMoodData.no_trade_reason || 'Market conditions unfavorable today.'}
+    </div>` : '';
+
+  // Risk/Reward section
+  const rrSection = rr?.valid ? `
+    <div class="rr-box">
+      <h4>Risk / Reward (ATR-Based)</h4>
+      <div class="rr-grid">
+        <div class="rr-item"><div class="rl">ENTRY</div><div class="rv rr-entry">${fmtPrice(rr.entry)}</div></div>
+        <div class="rr-item"><div class="rl">STOP LOSS</div><div class="rv rr-sl">${fmtPrice(rr.sl)} <span style="font-size:10px;color:var(--muted)">(${rr.sl_pct}%)</span></div></div>
+        <div class="rr-item"><div class="rl">TARGET</div><div class="rv rr-target">${fmtPrice(rr.target)} <span style="font-size:10px;color:var(--muted)">(+${rr.target_pct}%)</span></div></div>
+        <div class="rr-item"><div class="rl">R : R</div><div class="rv rr-ratio">1 : ${rr.rr_ratio}</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">ATR = ₹${rr.atr} — SL at 1.5x ATR, Target at 2.5x ATR</div>
+    </div>` : '';
+
+  // Signal history
+  const histSection = history?.length ? `
+    <div class="history-box">
+      <h4>
+        Signal History (30 days)
+        <span class="acc-badge ${accuracy?.accuracy ? (accuracy.accuracy >= 60 ? 'pos' : 'neg') : 'neu'}">
+          ${accuracy?.accuracy ? `Accuracy: ${accuracy.accuracy}% (${accuracy.wins}W / ${accuracy.losses}L)` : 'Tracking...'}
+        </span>
+      </h4>
+      <table>
+        <thead><tr><th>Date</th><th>Signal</th><th>Conf</th><th>Entry</th><th>P&L</th><th>Result</th></tr></thead>
+        <tbody>
+          ${history.slice(0,8).map(h => `
+            <tr>
+              <td style="color:var(--muted)">${h.date}</td>
+              <td><span class="badge badge-${h.action}">${h.action}</span></td>
+              <td style="font-family:var(--mono)">${h.confidence.toFixed(0)}%</td>
+              <td style="font-family:var(--mono)">${h.entry_price ? fmtPrice(h.entry_price) : '—'}</td>
+              <td class="${h.pnl_pct > 0 ? 'pos' : h.pnl_pct < 0 ? 'neg' : 'neu'}" style="font-family:var(--mono)">
+                ${h.pnl_pct != null ? (h.pnl_pct > 0 ? '+' : '') + h.pnl_pct + '%' : '—'}
+              </td>
+              <td class="outcome-${h.outcome || 'NEUTRAL'}">${h.outcome || '—'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>` : '';
+
+  document.getElementById('mainPanel').innerHTML = `
+    ${noTradeBanner}
+
+    <div class="stock-header">
+      <div class="stock-title">
+        <div class="sym">${stock.symbol}</div>
+        <div class="meta">${stock.name || '—'} · ${stock.sector || '—'}</div>
+      </div>
+      <div style="flex:1"></div>
+      <div class="header-actions">
+        <span class="refresh-time">${price.recorded_at ? 'Updated: ' + fmtTime(price.recorded_at) : 'Not refreshed'}</span>
+        <button class="btn ghost sm" onclick="refreshAndView('${stock.symbol}')">⟳ REFRESH</button>
+        <button class="btn danger sm" onclick="removeStock('${stock.symbol}')">✕</button>
+      </div>
+      <div class="price-block">
+        <div class="ltp ${cc(price.change_pct)}">${fmtPrice(price.ltp)}</div>
+        <div class="price-chg ${cc(price.change_pct)}">${price.change_pct ? (price.change_pct > 0 ? '▲ +' : '▼ ') + price.change_pct.toFixed(2) + '%' : '—'}</div>
+      </div>
+    </div>
+
+    <div class="signal-box ${action}">
+      <div class="signal-label">${action}</div>
+      <div class="signal-details">
+        <div class="conf-label">AI CONFIDENCE — ${conf.toFixed(1)}%</div>
+        <div class="confidence-bar"><div class="confidence-fill" style="width:${conf}%"></div></div>
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="label">RSI (14)</div>
+        <div class="value" style="color:${rsiColor}">${price.rsi ? price.rsi.toFixed(1) : '—'}</div>
+        <div class="sub">${rsiLabel(price.rsi)}</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">VWAP</div>
+        <div class="value">${fmtPrice(price.vwap)}</div>
+        <div class="sub">${price.ltp && price.vwap ? (price.ltp > price.vwap ? '↑ Above VWAP' : '↓ Below VWAP') : '—'}</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Volume</div>
+        <div class="value ${price.volume_spike ? 'pos' : ''}">${price.volume_spike ? '⚡ SPIKE' : 'Normal'}</div>
+        <div class="sub">Institutional detection</div>
+      </div>
+      <div class="metric-card">
+        <div class="label">Sentiment</div>
+        <div class="value" style="font-size:15px">${news.length} articles</div>
+        <div class="sub">${news.length ? avgSent(news) : 'No recent news'}</div>
+      </div>
+    </div>
+
+    ${rrSection}
+
+    ${signal.reasons?.length ? `
+    <div class="reasons-box">
+      <h4>Signal Reasoning</h4>
+      ${signal.reasons.map(r => `
+        <div class="reason-item">
+          <div class="reason-dot" style="background:${sigColor}"></div>
+          <span>${r}</span>
+        </div>`).join('')}
+    </div>` : ''}
+
+    ${news.length ? `
+    <div class="news-box">
+      <h4>Recent News & Sentiment</h4>
+      ${news.map(n => `
+        <div class="news-item">
+          <div class="news-title"><a href="${n.url}" target="_blank">${n.title}</a></div>
+          <div class="news-meta">
+            <span>${n.source}</span>
+            <span class="sent-${n.sentiment}">${sentIcon(n.sentiment)} ${n.sentiment} (${n.score.toFixed(2)})</span>
+            <span>${fmtTime(n.published_at)}</span>
+          </div>
+        </div>`).join('')}
+    </div>` : ''}
+
+    ${histSection}
+  `;
+}
+
+// ── MARKET MOOD PANEL ─────────────────────────────────────────
+async function showMarketMood() {
+  showLoading();
+  try {
+    const d = await apiFetch('/api/stocks/market/mood');
+    marketMoodData = d;
+    const mood = d.market_mood || 'NEUTRAL';
+    const moodColor = {BULLISH:'var(--buy)',BEARISH:'var(--sell)',NEUTRAL:'var(--avoid)'}[mood];
+    activeSymbol = null;
+    renderStockList();
+
+    document.getElementById('mainPanel').innerHTML = `
+      ${d.no_trade_zone ? `<div class="no-trade-banner">🚫 <strong>NO TRADE ZONE TODAY</strong> — ${d.no_trade_reason}</div>` : ''}
+
+      <div class="mood-panel">
+        <h4>🌍 Market Mood — <span style="color:${moodColor}">${mood}</span> (${d.mood_score}/100)</h4>
+        <div class="mood-grid">
+          <div class="mood-card">
+            <div class="ml">NIFTY 50</div>
+            <div class="mv ${cc(d.nifty?.change_pct)}">${fmtPrice(d.nifty?.ltp)} <span style="font-size:11px">${fmtChg(d.nifty?.change_pct)}</span></div>
+          </div>
+          <div class="mood-card">
+            <div class="ml">INDIA VIX</div>
+            <div class="mv" style="color:${d.vix?.value > 20 ? 'var(--sell)' : d.vix?.value < 12 ? 'var(--buy)' : 'var(--avoid)'}">${d.vix?.value || '—'}</div>
+          </div>
+          <div class="mood-card">
+            <div class="ml">CRUDE OIL</div>
+            <div class="mv ${cc(d.crude?.change_pct)}">$${d.crude?.ltp || '—'} <span style="font-size:11px">${fmtChg(d.crude?.change_pct)}</span></div>
+          </div>
+          <div class="mood-card">
+            <div class="ml">US S&P500 FUT</div>
+            <div class="mv ${cc(d.us_markets?.change_pct)}">${d.us_markets?.sp500 || '—'} <span style="font-size:11px">${fmtChg(d.us_markets?.change_pct)}</span></div>
+          </div>
+          <div class="mood-card">
+            <div class="ml">SGX NIFTY</div>
+            <div class="mv ${cc(d.sgx_nifty?.change_pct)}">${fmtPrice(d.sgx_nifty?.ltp)} <span style="font-size:11px">${fmtChg(d.sgx_nifty?.change_pct)}</span></div>
+          </div>
+          <div class="mood-card">
+            <div class="ml">CONFIDENCE ADJ</div>
+            <div class="mv" style="color:${d.confidence_adjustment >= 0 ? 'var(--buy)' : 'var(--sell)'}">${d.confidence_adjustment >= 0 ? '+' : ''}${d.confidence_adjustment}</div>
+          </div>
+        </div>
+        <div style="font-size:13px;color:var(--muted)">
+          ${(d.mood_reasons || []).map(r => `• ${r}`).join('<br>')}
+        </div>
+      </div>
+    `;
+  } catch(e) { toast('Could not load market mood', 'error'); }
+  finally { hideLoading(); }
+}
+
+// ── PRE-MARKET PANEL ──────────────────────────────────────────
+async function showPremarket() {
+  showLoading();
+  try {
+    const d = await apiFetch('/api/stocks/market/premarket');
+    activeSymbol = null;
+    renderStockList();
+
+    const mood = d.market_mood || 'NEUTRAL';
+    const moodColor = {BULLISH:'var(--buy)',BEARISH:'var(--sell)',NEUTRAL:'var(--avoid)'}[mood];
+
+    document.getElementById('mainPanel').innerHTML = `
+      <div class="premarket-panel">
+        <h4>
+          🌅 Pre-Market Report — ${d.scan_time || ''}
+          <span style="color:${moodColor}">${mood}</span>
+        </h4>
+
+        <div style="font-size:13px;color:var(--muted);margin-bottom:14px">${d.summary || ''}</div>
+
+        <div class="mood-grid" style="margin-bottom:14px">
+          <div class="mood-card"><div class="ml">NIFTY 50</div><div class="mv ${cc(d.nifty?.change_pct)}">${fmtPrice(d.nifty?.ltp)} ${fmtChg(d.nifty?.change_pct)}</div></div>
+          <div class="mood-card"><div class="ml">VIX</div><div class="mv">${d.vix?.value || '—'}</div></div>
+          <div class="mood-card"><div class="ml">CRUDE</div><div class="mv ${cc(d.crude?.change_pct)}">$${d.crude?.ltp || '—'} ${fmtChg(d.crude?.change_pct)}</div></div>
+          <div class="mood-card"><div class="ml">US FUTURES</div><div class="mv ${cc(d.us_markets?.change_pct)}">${d.us_markets?.sp500 || '—'}</div></div>
+          <div class="mood-card"><div class="ml">SGX NIFTY</div><div class="mv ${cc(d.sgx_nifty?.change_pct)}">${fmtPrice(d.sgx_nifty?.ltp)}</div></div>
+          <div class="mood-card"><div class="ml">MOOD SCORE</div><div class="mv">${d.mood_score}/100</div></div>
+        </div>
+
+        <div class="gap-grid">
+          <div class="gap-list">
+            <h5>🟢 GAP UP STOCKS</h5>
+            ${(d.gap_up || []).length ? d.gap_up.map(s => `
+              <div class="gap-item">
+                <span>${s.symbol}</span>
+                <span class="pos">+${s.gap_pct}%</span>
+              </div>`).join('') : '<div style="color:var(--muted);font-size:12px">None today</div>'}
+          </div>
+          <div class="gap-list">
+            <h5>🔴 GAP DOWN STOCKS</h5>
+            ${(d.gap_down || []).length ? d.gap_down.map(s => `
+              <div class="gap-item">
+                <span>${s.symbol}</span>
+                <span class="neg">${s.gap_pct}%</span>
+              </div>`).join('') : '<div style="color:var(--muted);font-size:12px">None today</div>'}
+          </div>
+        </div>
+
+        <div class="gap-list">
+          <h5>🔥 TOP STOCKS TO WATCH TODAY</h5>
+          ${(d.top_stocks || []).map(s => `
+            <div class="gap-item">
+              <span>${s.symbol}</span>
+              <span class="badge badge-${s.action}">${s.action}</span>
+              <span style="font-family:var(--mono);font-size:11px">${s.confidence.toFixed(0)}%</span>
+            </div>`).join('') || '<div style="color:var(--muted);font-size:12px">Refresh stocks first</div>'}
+        </div>
+      </div>
+    `;
+  } catch(e) { toast('Pre-market scan failed: ' + e.message, 'error'); }
+  finally { hideLoading(); }
+}
+
+// ── HELPERS ───────────────────────────────────────────────────
+function rsiLabel(rsi) {
+  if (!rsi) return '—';
+  if (rsi > 75) return 'Overbought ⚠️';
+  if (rsi > 60) return 'Bullish momentum';
+  if (rsi > 40) return 'Neutral zone';
+  if (rsi > 30) return 'Bearish zone';
+  return 'Oversold';
+}
+function avgSent(news) {
+  const avg = news.reduce((a,n) => a + n.score, 0) / news.length;
+  return avg > 0.1 ? `↑ Positive (${avg.toFixed(2)})` : avg < -0.1 ? `↓ Negative (${avg.toFixed(2)})` : `→ Neutral`;
+}
+function sentIcon(s) { return {positive:'▲',negative:'▼',neutral:'→'}[s] || '→'; }
+
+async function refreshAndView(symbol) {
+  showLoading();
+  try {
+    await refreshStock(symbol);
+    toast(`${symbol} refreshed!`, 'success');
+    await loadStocks();
+    await loadMarketMood();
+    await loadDashboard(symbol);
+  } catch(e) { toast('Refresh failed: ' + e.message, 'error'); }
+  finally { hideLoading(); }
+}
+
+async function refreshStock(symbol) {
+  return apiFetch(`/api/stocks/${symbol}/refresh`, {method:'POST'});
+}
+
+async function removeStock(symbol) {
+  if (!confirm(`Remove ${symbol}?`)) return;
+  showLoading();
+  try {
+    await apiFetch(`/api/stocks/${symbol}`, {method:'DELETE'});
+    toast(`${symbol} removed.`, 'success');
+    activeSymbol = null;
+    document.getElementById('mainPanel').innerHTML = `<div class="empty-state"><div class="icon">📊</div><strong>Removed</strong></div>`;
+    await loadStocks();
+  } catch(e) { toast('Remove failed.', 'error'); }
+  finally { hideLoading(); }
+}
+
+async function apiFetch(path, options = {}) {
+  const res = await fetch(API + path, {headers:{'Content-Type':'application/json',...(options.headers||{})}, ...options});
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.detail || `HTTP ${res.status}`); }
+  return res.json();
+}
+
+function showLoading() { document.getElementById('loadingOverlay').classList.add('show'); }
+function hideLoading()  { document.getElementById('loadingOverlay').classList.remove('show'); }
+function toast(msg, type='success') {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+</script>
+</body>
+</html>
